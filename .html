@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أسطورة النداهة - مغامرة مجدي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #020617;
+            color: white;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .game-screen {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-size: cover;
+            background-position: center;
+            transition: background 1s ease-in-out;
+        }
+
+        .sprite {
+            transition: all 0.5s ease;
+            filter: drop-shadow(0 0 10px rgba(0,0,0,0.5));
+        }
+
+        .nadaha-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) scaleX(-1); }
+            50% { transform: translateY(-20px) scaleX(-1); }
+        }
+
+        .inventory-panel, .shop-panel {
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #334155;
+            box-shadow: 0 0 20px rgba(0,0,0,1);
+            display: none;
+        }
+
+        .pixel-border {
+            border: 4px solid #1e293b;
+            border-style: outset;
+        }
+
+        .btn-game {
+            background: #1e293b;
+            border: 2px solid #334155;
+            transition: all 0.2s;
+        }
+
+        .btn-game:hover {
+            background: #334155;
+            transform: translateY(-2px);
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px); }
+            20% { transform: translate(-3px, 0px); }
+            40% { transform: translate(3px, 2px); }
+            100% { transform: translate(0,0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="main-screen" class="game-screen" style="background-image: url('https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?q=80&w=1000&auto=format&fit=crop');">
+        
+        <!-- Top Bar: Stats -->
+        <div class="p-4 flex justify-between items-center bg-black/60 backdrop-blur-md">
+            <div class="flex items-center gap-4">
+                <div class="bg-yellow-600 px-3 py-1 rounded-full font-bold">💰 <span id="coins">0</span></div>
+                <div class="bg-red-600 px-3 py-1 rounded-full font-bold">❤️ <span id="health">100</span></div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="togglePanel('shop')" class="bg-blue-700 px-4 py-1 rounded-lg font-bold border-b-4 border-blue-900 active:border-0">🛒 المتجر</button>
+                <button onclick="togglePanel('inventory')" class="bg-green-700 px-4 py-1 rounded-lg font-bold border-b-4 border-green-900 active:border-0">🎒 الشنطة</button>
+            </div>
+        </div>
+
+        <!-- Game World -->
+        <div class="relative flex-grow flex items-end justify-around pb-20 px-10">
+            <!-- Magdy Sprite -->
+            <div id="magdy" class="sprite text-center">
+                <div class="text-6xl">🏃‍♂️</div>
+                <div class="bg-black/50 px-2 py-1 rounded text-xs mt-2 font-bold">مجدي</div>
+            </div>
+
+            <!-- Nadaha Sprite -->
+            <div id="nadaha" class="sprite nadaha-float text-center hidden">
+                <div class="text-7xl">👻</div>
+                <div class="bg-black/50 px-2 py-1 rounded text-xs mt-2 font-bold text-red-400">الـ وَحْش</div>
+            </div>
+        </div>
+
+        <!-- Dialogue Area -->
+        <div class="p-6 bg-slate-900/90 border-t-4 border-slate-700 min-h-[200px]">
+            <div id="speaker" class="text-yellow-400 font-black mb-2 text-xl underline">الراوي</div>
+            <p id="dialogue-text" class="text-lg md:text-xl mb-6">كان يا مكان، مجدي كان راجع من الغيط متأخر، وفجأة سمع صوت غريب بينادي عليه...</p>
+            
+            <div id="action-buttons" class="grid grid-cols-2 gap-4">
+                <!-- Buttons dynamically generated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop Panel -->
+    <div id="shop-panel" class="inventory-panel fixed inset-10 z-50 p-6 rounded-3xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-3xl font-black text-blue-400">🛒 متجر الأسلحة</h2>
+            <button onclick="togglePanel('shop')" class="text-red-500 text-2xl font-bold">✖</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="shop-items">
+            <!-- Shop items here -->
+        </div>
+    </div>
+
+    <!-- Inventory Panel -->
+    <div id="inventory-panel" class="inventory-panel fixed inset-10 z-50 p-6 rounded-3xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-3xl font-black text-green-400">🎒 حقيبتي</h2>
+            <button onclick="togglePanel('inventory')" class="text-red-500 text-2xl font-bold">✖</button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="inv-items">
+            <!-- Inventory items here -->
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        const state = {
+            coins: 50,
+            health: 100,
+            inventory: [],
+            location: 'field',
+            fear: 0,
+            weaponActive: null
+        };
+
+        const weapons = [
+            { id: 'torch', name: 'كشاف قوي', price: 30, icon: '🔦', desc: 'بيكشف الـ وَحْش في الضلمة' },
+            { id: 'mirror', name: 'مراية سحرية', price: 60, icon: '🪞', desc: 'بتعكس سحر النداهة عليها' },
+            { id: 'salt', name: 'كيس ملح', price: 20, icon: '🧂', desc: 'بيطرد الأرواح الشريرة' }
+        ];
+
+        const scenes = {
+            field: {
+                bg: 'https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?q=80&w=1000',
+                speaker: 'الراوي',
+                text: 'أنت دلوقتي في وسط الغيط.. الضباب مالي المكان والسكوت يخوف.',
+                actions: [
+                    { t: 'أجري ناحية نور القرية', next: 'path', f: 10, c: 5 },
+                    { t: 'أدور في الأرض عن حاجة', next: 'found_item', f: 5, c: 10 }
+                ],
+                showNadaha: false
+            },
+            path: {
+                bg: 'https://images.unsplash.com/photo-1505832018823-50331d70d237?q=80&w=1000',
+                speaker: 'صوت مجهول',
+                text: 'يا مجدييي.. يا مجدييي.. تعال عندي هنا.. فيه حاجة حلوة ليك..',
+                actions: [
+                    { t: 'أجري أسرع (اجري يا مجدي!)', next: 'canal', f: 20, c: 10 },
+                    { t: 'أقف أشوف مين بينادي', next: 'encounter', f: 50, c: 0 }
+                ],
+                showNadaha: true
+            },
+            encounter: {
+                bg: 'https://images.unsplash.com/photo-1516410529446-2c777cb7366d?q=80&w=1000',
+                speaker: 'الـ وَحْش',
+                text: 'قرب يا مجدي.. متخافش مني.. أنا عايزة ألعب معاك بس..',
+                actions: [
+                    { t: 'أستخدم سلاح من الشنطة', next: 'use_weapon' },
+                    { t: 'أصوت وأجري', next: 'death', f: 100 }
+                ],
+                showNadaha: true
+            },
+            win: {
+                bg: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=1000',
+                speaker: 'الراوي',
+                text: 'مبروك! وصلت البيت بسلام. النداهة مقدرتش عليك المرة دي يا بطل!',
+                actions: [ { t: 'إلعب تاني', next: 'field', reset: true } ],
+                showNadaha: false
+            },
+            death: {
+                bg: 'https://images.unsplash.com/photo-1432821596592-e2c18b78144f?q=80&w=1000',
+                speaker: 'الراوي',
+                text: 'للأسف، النداهة سحبتك لجو المية.. "تعشى بنا" يا مجدي!',
+                actions: [ { t: 'حاول تاني', next: 'field', reset: true } ],
+                showNadaha: true
+            }
+        };
+
+        function updateUI(sceneKey) {
+            const scene = scenes[sceneKey];
+            document.getElementById('main-screen').style.backgroundImage = `url('${scene.bg}')`;
+            document.getElementById('speaker').innerText = scene.speaker;
+            document.getElementById('dialogue-text').innerText = scene.text;
+            document.getElementById('coins').innerText = state.coins;
+            document.getElementById('health').innerText = state.health;
+
+            // Sprites
+            const nadaha = document.getElementById('nadaha');
+            if(scene.showNadaha) {
+                nadaha.classList.remove('hidden');
+                document.getElementById('main-screen').classList.add('shake');
+            } else {
+                nadaha.classList.add('hidden');
+                document.getElementById('main-screen').classList.remove('shake');
+            }
+
+            // Buttons
+            const btnContainer = document.getElementById('action-buttons');
+            btnContainer.innerHTML = '';
+            scene.actions.forEach(act => {
+                const b = document.createElement('button');
+                b.className = "btn-game p-4 rounded-xl font-bold text-white shadow-lg";
+                b.innerText = act.t;
+                b.onclick = () => {
+                    if(act.reset) {
+                        state.coins = 50;
+                        state.health = 100;
+                        state.inventory = [];
+                    }
+                    if(act.next === 'use_weapon') {
+                        togglePanel('inventory');
+                    } else {
+                        state.coins += (act.c || 0);
+                        updateUI(act.next);
+                    }
+                };
+                btnContainer.appendChild(b);
+            });
+        }
+
+        function togglePanel(id) {
+            const p = document.getElementById(id + '-panel');
+            p.style.display = (p.style.display === 'block' ? 'none' : 'block');
+            if(id === 'shop') renderShop();
+            if(id === 'inventory') renderInventory();
+        }
+
+        function renderShop() {
+            const container = document.getElementById('shop-items');
+            container.innerHTML = '';
+            weapons.forEach(w => {
+                const item = document.createElement('div');
+                item.className = "bg-slate-800 p-4 rounded-xl flex justify-between items-center border border-slate-600";
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-3xl">${w.icon}</span>
+                        <div>
+                            <div class="font-bold">${w.name}</div>
+                            <div class="text-xs text-slate-400">${w.desc}</div>
+                        </div>
+                    </div>
+                    <button onclick="buyItem('${w.id}')" class="bg-yellow-600 px-3 py-1 rounded font-bold text-sm">شراء (${w.price}💰)</button>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function buyItem(id) {
+            const w = weapons.find(x => x.id === id);
+            if(state.coins >= w.price) {
+                state.coins -= w.price;
+                state.inventory.push(w);
+                alert(`تم شراء ${w.name}!`);
+                renderShop();
+                document.getElementById('coins').innerText = state.coins;
+            } else {
+                alert("معكش فلوس كفاية يا مجدي! اجري اجمع شوية.");
+            }
+        }
+
+        function renderInventory() {
+            const container = document.getElementById('inv-items');
+            container.innerHTML = '';
+            if(state.inventory.length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center text-slate-500">الشنطة فاضية يا بطل</div>';
+                return;
+            }
+            state.inventory.forEach((w, index) => {
+                const item = document.createElement('button');
+                item.className = "bg-slate-800 p-4 rounded-xl text-center border border-slate-600 hover:border-green-500";
+                item.innerHTML = `<div class="text-4xl mb-2">${w.icon}</div><div class="text-sm font-bold">${w.name}</div>`;
+                item.onclick = () => useWeapon(index);
+                container.appendChild(item);
+            });
+        }
+
+        function useWeapon(index) {
+            const w = state.inventory[index];
+            state.inventory.splice(index, 1);
+            togglePanel('inventory');
+            
+            let resultText = "";
+            if(w.id === 'mirror') {
+                resultText = "مجدي طلع المراية.. النداهة شافت شكلها الحقيقي واتصدمت واختفت في المية!";
+                updateUI('win');
+            } else if(w.id === 'torch') {
+                resultText = "الكشاف نور المكان.. النداهة خافت من الضوء القوي وجريت بعيد!";
+                updateUI('win');
+            } else {
+                resultText = `استخدمت ${w.name} بس النداهة كانت أقوى!`;
+                updateUI('encounter');
+            }
+            document.getElementById('dialogue-text').innerText = resultText;
+        }
+
+        window.onload = () => updateUI('field');
+
+    </script>
+</body>
+</html>
